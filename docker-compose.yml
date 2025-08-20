@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  bc-buildops-sync:
+    build: .
+    environment:
+      # Business Central Configuration
+      - BC_TENANT_ID=${BC_TENANT_ID}
+      - BC_CLIENT_ID=${BC_CLIENT_ID}
+      - BC_CLIENT_SECRET=${BC_CLIENT_SECRET}
+      - BC_BASE_URL=${BC_BASE_URL}
+      
+      # BuildOps Configuration
+      - BUILDOPS_BASE_URL=${BUILDOPS_BASE_URL}
+      - BUILDOPS_TENANT_ID=${BUILDOPS_TENANT_ID}
+      - BUILDOPS_CLIENT_ID=${BUILDOPS_CLIENT_ID}
+      - BUILDOPS_CLIENT_SECRET=${BUILDOPS_CLIENT_SECRET}
+      
+      # Optional Configuration
+      - MAPPING_FILE_PATH=/app/data/mapping.json
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - COMPANY_NAME_OVERRIDE=${COMPANY_NAME_OVERRIDE:-}
+    volumes:
+      # Persist mapping file
+      - sync-data:/app/data
+    restart: "no"  # For one-time sync runs
+    
+volumes:
+  sync-data:

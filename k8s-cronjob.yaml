@@ -1,0 +1,134 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bc-buildops-gl-sync
+  namespace: default
+spec:
+  # Run every hour at minute 0
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: bc-buildops-sync
+            image: bc-buildops-sync:latest
+            imagePullPolicy: Always
+            env:
+            # Business Central Configuration
+            - name: BC_TENANT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: bc-buildops-sync-secrets
+                  key: bc_tenant_id
+            - name: BC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: bc-buildops-sync-secrets
+                  key: bc_client_id
+            - name: BC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bc-buildops-sync-secrets
+                  key: bc_client_secret
+            - name: BC_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: bc-buildops-sync-config
+                  key: bc_base_url
+            
+            # BuildOps Configuration
+            - name: BUILDOPS_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: bc-buildops-sync-config
+                  key: buildops_base_url
+            - name: BUILDOPS_TENANT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: bc-buildops-sync-config
+                  key: buildops_tenant_id
+            - name: BUILDOPS_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: bc-buildops-sync-secrets
+                  key: buildops_client_id
+            - name: BUILDOPS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: bc-buildops-sync-secrets
+                  key: buildops_client_secret
+            
+            # Optional Configuration
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: bc-buildops-sync-config
+                  key: log_level
+                  optional: true
+            - name: COMPANY_NAME_OVERRIDE
+              valueFrom:
+                configMapKeyRef:
+                  name: bc-buildops-sync-config
+                  key: company_name_override
+                  optional: true
+            
+            volumeMounts:
+            - name: sync-data
+              mountPath: /app/data
+            
+            resources:
+              requests:
+                memory: "256Mi"
+                cpu: "100m"
+              limits:
+                memory: "512Mi"
+                cpu: "500m"
+          
+          volumes:
+          - name: sync-data
+            persistentVolumeClaim:
+              claimName: bc-buildops-sync-pvc
+          
+          restartPolicy: OnFailure
+      backoffLimit: 3
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bc-buildops-sync-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bc-buildops-sync-config
+  namespace: default
+data:
+  bc_base_url: "https://api.businesscentral.dynamics.com/v2.0/{tenant_id}/{environment_name}"
+  buildops_base_url: "https://public-api.live.buildops.com"
+  buildops_tenant_id: "your-buildops-tenant-id"
+  log_level: "INFO"
+  company_name_override: ""
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: bc-buildops-sync-secrets
+  namespace: default
+type: Opaque
+stringData:
+  bc_tenant_id: "your-azure-tenant-id"
+  bc_client_id: "your-azure-client-id"
+  bc_client_secret: "your-azure-client-secret"
+  buildops_client_id: "your-buildops-client-id"
+  buildops_client_secret: "your-buildops-client-secret"
